@@ -80,9 +80,7 @@ Filter a DOM (sub)tree for interactive elements. The result is a copy that conta
 function filterInteractive(
   dom: Document | Element,
   checks?: Partial<InteractivityChecks>,
-  elementOverrideChecks?: { [ tagName: string ]: Partial<InteractivityChecks> } | Map<string, Partial<InteractivityChecks>>,
-  virtualDOM?: Document | Element,
-  onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void
+  options?: Partial<InteractivityFilterOptions>
 ): Element
 ```
 
@@ -92,11 +90,12 @@ function filterInteractive(
 | :- | :- | :- |
 | `dom` | Document or subtree to filter. A document is filtered from its root element, leaving `<head>` as is. | `Document`, `Element` |
 | `checks` | Checks to perform on every element; omitted checks use their defaults. | `Partial<InteractivityChecks>` |
-| `elementOverrideChecks` | Per-tag check overrides, keyed by tag name (case-insensitive). They apply to the element and, for cascading checks, to its descendants (see [Overrides](#overrides)). | object, `Map`; default: see below |
-| `virtualDOM` | Copy to filter instead of a fresh clone. Must mirror `dom` node by node; elements are paired by position. Pass `dom` itself to filter the live DOM in place. | `Document`, `Element`; default: a clone of `dom` |
-| `onNonInteractive` | Called for every non-interactive element with its reason, in document order. Elements removed with a cascading ancestor are not visited. | function |
+| `options.elementOverrideChecks` | Per-tag check overrides, keyed by tag name (case-insensitive). They apply to the element and, for cascading checks, to its descendants (see [Overrides](#overrides)). | object, `Map`; default: see below |
+| `options.virtualDOM` | Copy to filter instead of a fresh clone. Must mirror `dom` node by node; elements are paired by position. Pass `dom` itself to filter the live DOM in place. | `Document`, `Element`; default: a clone of `dom` |
+| `options.onNonInteractive` | Called for every non-interactive element with its reason, in document order. Elements removed with a cascading ancestor are not visited. | function |
+| `options.crossFrame` | Filter into same-origin frames. Otherwise, frames are checked as elements only. | `boolean`; default `true` |
 
-The default `elementOverrideChecks` keeps styled form controls, which are often deliberately hidden or covered by custom UI that takes their clicks (`<input type="hidden">` excepted):
+The default `options.elementOverrideChecks` keeps styled form controls, which are often deliberately hidden or covered by custom UI that takes their clicks (`<input type="hidden">` excepted):
 
 ``` ts
 {
@@ -118,14 +117,18 @@ const snapshot = filterInteractive(document, { offViewport: true }).outerHTML;
 
 // A subtree, with reasons for what is dropped
 const reasons = new Map();
-const form = filterInteractive(document.querySelector("form"), {}, undefined, undefined,
-  (element, reason) => reasons.set(element, reason));
+const form = filterInteractive(document.querySelector("form"), {}, {
+  onNonInteractive: (element, reason) => reasons.set(element, reason)
+});
 
 // In place: remove what is not interactive from the page itself
-filterInteractive(document, {}, undefined, document);
+filterInteractive(document, {}, { virtualDOM: document });
 
 // Own overrides: keep aria-hidden spans and their contents
-filterInteractive(document, { ariaHidden: true }, { span: { ariaHidden: false } });
+filterInteractive(document, { ariaHidden: true }, { elementOverrideChecks: { span: { ariaHidden: false } } });
+
+// Frames as elements only: their contents are not filtered into
+filterInteractive(document, {}, { crossFrame: false });
 ```
 
 ## Setup Functions
@@ -177,7 +180,7 @@ Call ahead of page scripts. The browser bundle calls both on load.
 ``` ts
 // Custom checkboxes: the real <input> is invisible and covered by its label's styling
 filterInteractive(document, {}, {
-  input: { invisible: false, unrendered: false, occluded: false }
+  elementOverrideChecks: { input: { invisible: false, unrendered: false, occluded: false } }
 });
 ```
 
@@ -195,11 +198,12 @@ filterInteractive(document, {}, {
 Types are provided for TypeScript usage:
 
 ``` ts
-import type { InteractivityChecks, InteractivityOptions, InteractivityResult } from "@webfuse-com/ixdom";
+import type { InteractivityChecks, InteractivityFilterOptions, InteractivityOptions, InteractivityResult } from "@webfuse-com/ixdom";
 ```
 
 | Type | Description |
 | :- | :- |
 | `InteractivityChecks` | One boolean per check (see [Checks](#checks)). Functions take it as `Partial`. |
 | `InteractivityOptions` | `skipParentChecks`. |
+| `InteractivityFilterOptions` | `elementOverrideChecks`, `virtualDOM`, `onNonInteractive`, `crossFrame`. |
 | `InteractivityResult` | Result of `checkInteractivity()`. |

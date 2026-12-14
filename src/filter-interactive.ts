@@ -3,7 +3,7 @@ import {
     DEFAULT_INTERACTIVITY_CHECKS,
     hasModalDialog
 } from "./check-interactivity.js";
-import { type InteractivityChecks, type InteractivityResult } from "./types.js";
+import { type InteractivityChecks, type InteractivityFilterOptions, type InteractivityResult } from "./types.js";
 import {
     callMethod,
     getAttribute,
@@ -54,6 +54,10 @@ const DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS: Map<string, Partial<Interact
         "textarea": STYLED_CONTROL_OVERRIDE_INTERACTIVITY_CHECKS
     })
 );
+const DEFAULT_FILTER_OPTIONS: InteractivityFilterOptions = {
+    elementOverrideChecks: DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS,
+    crossFrame: true
+};
 // Hidden inputs are no controls styled away: nobody operates them
 const OPERABLE_INPUT_SELECTOR: string = "input:not([type=\"hidden\" i])";
 const FRAME_TAG_NAMES: string[] = [ "iframe", "frame" ];
@@ -275,6 +279,7 @@ function filterDOM(
     isInPlace: boolean,
     // Applied once all elements are checked: in place, checks must not see the DOM change underneath them
     mutations: (() => void)[],
+    options: InteractivityFilterOptions,
     onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void
 ): boolean {
     const tagName: string = getTagName(liveElement).toLowerCase();
@@ -342,7 +347,7 @@ function filterDOM(
         return isInteractive;
     }
 
-    const frameDocument: Document | null = FRAME_TAG_NAMES.includes(tagName)
+    const frameDocument: Document | null = (options.crossFrame && FRAME_TAG_NAMES.includes(tagName))
         ? (liveElement as HTMLIFrameElement).contentDocument
         : null;
 
@@ -352,9 +357,9 @@ function filterDOM(
 
         if(isInteractive) {
             if(isInPlace) {
-                filterInteractive(frameDocument, checks, elementOverrideChecks, frameDocument, onNonInteractive);
+                filterInteractive(frameDocument, checks, { ...options, elementOverrideChecks, virtualDOM: frameDocument });
             } else {
-                const filteredFrameRoot: Element = filterInteractive(frameDocument, checks, elementOverrideChecks, undefined, onNonInteractive);
+                const filteredFrameRoot: Element = filterInteractive(frameDocument, checks, { ...options, elementOverrideChecks, virtualDOM: undefined });
 
                 mutations.push(() => virtualElement.appendChild(filteredFrameRoot));
             }
@@ -407,6 +412,7 @@ function filterDOM(
                 verifiedChecks,
                 isInPlace,
                 mutations,
+                options,
                 onNonInteractive
             )
         ) {
@@ -436,10 +442,16 @@ function filterDOM(
 export function filterInteractive(
     dom: Document | Element,
     checks: Partial<InteractivityChecks> = {},
-    elementOverrideChecks: { [ key: string ]: Partial<InteractivityChecks>; } | Map<string, Partial<InteractivityChecks>> = DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS,
-    virtualDOM?: Document | Element,
-    onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void
+    options: Partial<InteractivityFilterOptions> = {}
 ): Element {
+    const effectiveOptions: InteractivityFilterOptions = {
+        ...DEFAULT_FILTER_OPTIONS,
+        ...(options ?? {})
+    };
+    const elementOverrideChecks: InteractivityFilterOptions["elementOverrideChecks"] = effectiveOptions.elementOverrideChecks
+        ?? DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS;
+    const { virtualDOM, onNonInteractive } = effectiveOptions;
+
     const overrideChecks: Map<string, Partial<InteractivityChecks>> = new Map(
         ((elementOverrideChecks instanceof Map) ? [ ...elementOverrideChecks ] : Object.entries(elementOverrideChecks))
             .map((entry: [ string, Partial<InteractivityChecks> ]) => [ entry[0].toLowerCase(), entry[1] ])
@@ -504,6 +516,7 @@ export function filterInteractive(
             new Set(),
             isInPlace,
             mutations,
+            effectiveOptions,
             onNonInteractive
         );
     };

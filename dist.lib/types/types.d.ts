@@ -19,6 +19,14 @@ export interface InteractivityChecks {
 export interface InteractivityOptions {
     skipParentChecks: boolean;
 }
+export interface InteractivityFilterOptions {
+    elementOverrideChecks: {
+        [key: string]: Partial<InteractivityChecks>;
+    } | Map<string, Partial<InteractivityChecks>>;
+    virtualDOM?: Document | Element;
+    onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void;
+    crossFrame: boolean;
+}
 export interface InteractivityResult {
     isInteractive: boolean;
     reason?: "notElement" | keyof InteractivityChecks;

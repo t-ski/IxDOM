@@ -48,11 +48,7 @@ checkInteractivity(
 filterInteractive(
   dom: Document | Element,
   checks?: Checks,
-  elementOverrideChecks?:
-    | { [ tagName: string ]: Partial<Checks> }
-    | Map<string, Partial<Checks>>,
-  virtualDOM?: Document | Element,  // pass dom to filter in place
-  onNonInteractive?: (element: Element, reason: keyof Checks) => void
+  options?: FilterOptions
 ): Element  // virtual DOM (root as passed)
 ```
 
@@ -78,6 +74,15 @@ type Checks = {
 
 type Options = {
   skipParentChecks?: boolean;  // false: skip checks inherited from parents ('hidden', 'inert', 'disabled', 'ariaHidden', 'unrendered', 'transparent'), e.g., when parents are checked already
+};
+
+type FilterOptions = {
+  elementOverrideChecks?:
+    | { [ tagName: string ]: Partial<Checks> }
+    | Map<string, Partial<Checks>>;
+  virtualDOM?: Document | Element;  // pass dom to filter in place
+  onNonInteractive?: (element: Element, reason: keyof Checks) => void;
+  crossFrame?: boolean;  // true: filter into same-origin frames
 };
 ```
 

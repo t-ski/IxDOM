@@ -133,6 +133,10 @@ const TESTS = [
         name: "frame.filtered",
         checks: { transparent: true }
     },
+    {
+        name: "frame.no-cross-frame",
+        options: { crossFrame: false }
+    },
     // Filtered in place: as a copy
     {
         name: "document.in-place",
@@ -208,7 +212,7 @@ test("filterInteractive()", async () => {
             .map(async reference => {
                 const testFileURL = `file://${join(import.meta.dirname, TEST_NAME, `${reference.source ?? reference.name}.test.html`)}`;
 
-                const returnValue = await runBrowser(testFileURL, async (elementOverrideChecks, checks, defaultElementOverrideChecks, isInPlace) => {
+                const returnValue = await runBrowser(testFileURL, async (elementOverrideChecks, checks, defaultElementOverrideChecks, isInPlace, options) => {
                     const TARGET_ELEMENT_KEY = "TARGET";
 
                     try {
@@ -226,31 +230,35 @@ test("filterInteractive()", async () => {
 
                                 ...checks
                             },
-                            defaultElementOverrideChecks ? undefined : elementOverrideChecks ?? {   // per-element overrides
-                                "input": {
-                                    clipped: false,   // as default
-                                    collapsed: false,   // as default
-                                    invisible: false,   // as default
-                                    occluded: false,    // as default
-                                    transparent: false, // as default
-                                    unrendered: false,  // as default
-                                    offScrolled: false,
+                            {
+                                elementOverrideChecks: defaultElementOverrideChecks ? undefined : elementOverrideChecks ?? {   // per-element overrides
+                                    "input": {
+                                        clipped: false,   // as default
+                                        collapsed: false,   // as default
+                                        invisible: false,   // as default
+                                        occluded: false,    // as default
+                                        transparent: false, // as default
+                                        unrendered: false,  // as default
+                                        offScrolled: false,
+                                    },
+                                    "select": {
+                                        clipped: false,   // as default
+                                        collapsed: false,   // as default
+                                        invisible: false,   // as default
+                                        occluded: false,    // as default
+                                        transparent: false, // as default
+                                        unrendered: false,  // as default
+                                        offScrolled: false,
+                                    },
+                                    "span": {
+                                        ariaHidden: false
+                                    }
                                 },
-                                "select": {
-                                    clipped: false,   // as default
-                                    collapsed: false,   // as default
-                                    invisible: false,   // as default
-                                    occluded: false,    // as default
-                                    transparent: false, // as default
-                                    unrendered: false,  // as default
-                                    offScrolled: false,
-                                },
-                                "span": {
-                                    ariaHidden: false
-                                }
-                            },
-                            isInPlace ? dom : null,
-                            (element, reason) => console.debug(element, reason)
+                                virtualDOM: isInPlace ? dom : null,
+                                onNonInteractive: (element, reason) => console.debug(element, reason),
+
+                                ...options
+                            }
                         );
 
                         if(isInPlace && (filtered !== ((dom === document) ? document.documentElement : dom))) {
@@ -285,7 +293,7 @@ test("filterInteractive()", async () => {
                             error: err?.message || String(err)
                         };
                     }
-                }, [ reference.elementOverrideChecks ?? null, reference.checks ?? {}, !!reference.defaultElementOverrideChecks, !!reference.inPlace ]);
+                }, [ reference.elementOverrideChecks ?? null, reference.checks ?? {}, !!reference.defaultElementOverrideChecks, !!reference.inPlace, reference.options ?? {} ]);
 
                 if (returnValue.error) {
                     console.error(`\x1b[31m${returnValue.error}\x1b[0m`);
