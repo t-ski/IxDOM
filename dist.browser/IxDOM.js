@@ -1448,6 +1448,10 @@
       "textarea": STYLED_CONTROL_OVERRIDE_INTERACTIVITY_CHECKS
     })
   );
+  var DEFAULT_FILTER_OPTIONS = {
+    elementOverrideChecks: DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS,
+    crossFrame: true
+  };
   var OPERABLE_INPUT_SELECTOR = 'input:not([type="hidden" i])';
   var FRAME_TAG_NAMES = ["iframe", "frame"];
   var METADATA_TAG_NAMES = ["HEAD"];
@@ -1579,7 +1583,7 @@
     }
     return result;
   }
-  function filterDOM(liveElement, virtualElement, isRoot, checks, inheritedChecks, elementOverrideChecks, rescueSelectors, parentVerifiedChecks, isInPlace, mutations, onNonInteractive) {
+  function filterDOM(liveElement, virtualElement, isRoot, checks, inheritedChecks, elementOverrideChecks, rescueSelectors, parentVerifiedChecks, isInPlace, mutations, options, onNonInteractive) {
     const tagName = getTagName(liveElement).toLowerCase();
     const overrides = isHiddenInput(liveElement, tagName) ? {} : elementOverrideChecks.get(tagName) ?? {};
     const applicableChecks = {
@@ -1614,14 +1618,14 @@
       }
       return isInteractive;
     }
-    const frameDocument = FRAME_TAG_NAMES.includes(tagName) ? liveElement.contentDocument : null;
+    const frameDocument = options.crossFrame && FRAME_TAG_NAMES.includes(tagName) ? liveElement.contentDocument : null;
     if (frameDocument && readProperty(frameDocument, "documentElement")) {
       const isInteractive = cascadingResult.isInteractive && checkNonCascading(liveElement, applicableChecks, onNonInteractive).isInteractive;
       if (isInteractive) {
         if (isInPlace) {
-          filterInteractive(frameDocument, checks, elementOverrideChecks, frameDocument, onNonInteractive);
+          filterInteractive(frameDocument, checks, { ...options, elementOverrideChecks, virtualDOM: frameDocument });
         } else {
-          const filteredFrameRoot = filterInteractive(frameDocument, checks, elementOverrideChecks, void 0, onNonInteractive);
+          const filteredFrameRoot = filterInteractive(frameDocument, checks, { ...options, elementOverrideChecks, virtualDOM: void 0 });
           mutations.push(() => virtualElement.appendChild(filteredFrameRoot));
         }
       }
@@ -1659,6 +1663,7 @@
         verifiedChecks,
         isInPlace,
         mutations,
+        options,
         onNonInteractive
       )) {
         hasInteractiveDescendant = true;
@@ -1672,7 +1677,13 @@
     }
     return keep;
   }
-  function filterInteractive(dom, checks = {}, elementOverrideChecks = DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS, virtualDOM, onNonInteractive) {
+  function filterInteractive(dom, checks = {}, options = {}) {
+    const effectiveOptions = {
+      ...DEFAULT_FILTER_OPTIONS,
+      ...options ?? {}
+    };
+    const elementOverrideChecks = effectiveOptions.elementOverrideChecks ?? DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS;
+    const { virtualDOM, onNonInteractive } = effectiveOptions;
     const overrideChecks = new Map(
       (elementOverrideChecks instanceof Map ? [...elementOverrideChecks] : Object.entries(elementOverrideChecks)).map((entry) => [entry[0].toLowerCase(), entry[1]])
     );
@@ -1716,6 +1727,7 @@
         /* @__PURE__ */ new Set(),
         isInPlace,
         mutations,
+        effectiveOptions,
         onNonInteractive
       );
     };

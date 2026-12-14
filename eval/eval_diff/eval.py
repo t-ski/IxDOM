@@ -85,7 +85,7 @@ def _run_url(pw, index: int, url: str, scripts: str, out_dir: Path) -> dict:
         """)
 
         dom_snapshot_bytes = page.evaluate(
-            "() => window.IxDOM.filterInteractive(document, undefined, undefined, document).length"
+            "() => window.IxDOM.filterInteractive(document, undefined, { virtualDOM: document }).length"
         )
 
         page.wait_for_timeout(_SETTLE_MS)

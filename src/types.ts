@@ -22,6 +22,16 @@ export interface InteractivityOptions {
     skipParentChecks: boolean;
 }
 
+export interface InteractivityFilterOptions {
+    // Per-tag check overrides, keyed by tag name: cascading ones also apply to descendants
+    elementOverrideChecks: { [ key: string ]: Partial<InteractivityChecks>; } | Map<string, Partial<InteractivityChecks>>;
+    // Copy to filter instead of a fresh clone: the DOM itself to filter in place
+    virtualDOM?: Document | Element;
+    onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void;
+    // Filter into same-origin frames
+    crossFrame: boolean;
+}
+
 export interface InteractivityResult {
     isInteractive: boolean;
     reason?: "notElement" | keyof InteractivityChecks;
