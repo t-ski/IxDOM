@@ -2,9 +2,9 @@
 
 **IxDOM** (Interactive DOM) evaluates DOM element interactivity and filters the DOM for interactive subtrees. For instance, to ground a web agent with DOM snapshots that approximate GUI snapshots.
 
-> *Interactivity is defined hierarchically in terms of an element's application state: an element is (visually) perceivable if it is exposed to the user through the GUI. A perceivable element is further interactive if it is not excluded from user input. Actionability could moreover be narrowed down to interactive elements that have dynamic behaviour attached – a property that cannot reliably be detected at the element level.*
->
-> Actionable ⊂ **Interactive** ⊂ All Elements
+> *Interactivity is defined hierarchically in terms of an element's application state: an element is (visually) perceivable if it is exposed to the user through the GUI. A perceivable element is further interactive if it is not excluded from user input. Both humans and LLM-based web agents judge interactivity heuristically; responsivity can only be established through actual interaction, i.e., dispatching input actions.*
+> 
+> Responsive ⊂ **Interactive** ⊂ All Elements
 
 ### Example
 
@@ -32,7 +32,23 @@ const surfaceDOMSnapshot = () => {
 };
 ```
 
-### Integrate
+### Integration
+
+#### Module
+
+``` console
+npm install webfuse-com/ixdom
+```
+
+``` js
+import * as IxDOM from "@webfuse-com/ixdom";
+```
+
+### Shadow DOM
+
+Checks follow the rendered (flat) tree: slotted elements are assessed within their slot, and `filterInteractive` keeps open shadow roots in the virtual DOM. Closed shadow roots are inspected if attached after `exposeClosedShadowRoots()` (called by the browser bundle). Otherwise, their contents are not filtered, and content slotted into them is assessed as if placed in the host. Closed `<details>` are handled explicitly.
+
+### Usage
 
 ``` ts
 checkInteractivity(
@@ -98,19 +114,7 @@ type FilterOptions = {
 
 > The `occluded` check temporarily scrolls elements into view (restored once done; the resulting scroll events are suppressed, ahead of page listeners if `observeScrollEvents()` is called before page scripts). With `offViewport` or `offScrolled` enabled, the window or scroll containers, respectively, are not scrolled: elements that pass these checks are partially in view already.
 
-#### Module
-
-``` console
-npm install webfuse-com/ixdom
-```
-
-``` js
-import * as IxDOM from "@webfuse-com/ixdom";
-```
-
-### Shadow DOM
-
-Checks follow the rendered (flat) tree: slotted elements are assessed within their slot, and `filterInteractive` keeps open shadow roots in the virtual DOM. Closed shadow roots are inspected if attached after `exposeClosedShadowRoots()` (called by the browser bundle). Otherwise, their contents are not filtered, and content slotted into them is assessed as if placed in the host. Closed `<details>` are handled explicitly.
+> Read the full [API Documentation](./DOCS.md).
 
 ### Experiments
 
